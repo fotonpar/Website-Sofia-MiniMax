@@ -1,9 +1,16 @@
+/* =========================================
+   SOFIA — script.js
+   Language switcher + Smooth scroll + Lightbox
+   ========================================= */
+
+'use strict';
+
+/* --- Translations --- */
 const translations = {
   en: {
     nav: { home: 'Home', about: 'About', media: 'Media', contact: 'Contact' },
     hero: {
       eyebrow: 'Jazz Vocalist',
-      title: 'Sofia',
       subtitle: 'Old-school jazz glamour for modern nights.',
       cta: 'Get in Touch',
       scroll: 'Scroll'
@@ -22,9 +29,10 @@ const translations = {
       heading: 'Media',
       intro: 'A curated selection of performance moments, stage highlights, and live atmosphere.',
       videoKicker: 'Video',
-      videoHeading: 'Selected live performance clip',
+      videoHeading: 'Selected Live Performance',
       videoBody: 'A direct performance moment from the stage.',
-      videoCta: 'Watch Video'
+      videoCta: 'Watch Video',
+      videoCredit: 'Property of Mandarin Oriental Hotel Group Limited'
     },
     contact: {
       kicker: 'Contact',
@@ -35,14 +43,13 @@ const translations = {
       whatsapp: 'WhatsApp',
       instagramMeta: 'Open profile',
       emailMeta: 'Send an email',
-      whatsappMeta: 'Start WhatsApp chat'
+      whatsappMeta: 'Start a chat'
     }
   },
   ru: {
     nav: { home: 'Главная', about: 'О Софии', media: 'Медиа', contact: 'Контакты' },
     hero: {
       eyebrow: 'Джазовая вокалистка',
-      title: 'Sofia',
       subtitle: 'Гламур старой джазовой школы для современных вечеров.',
       cta: 'Связаться',
       scroll: 'Листать'
@@ -63,7 +70,8 @@ const translations = {
       videoKicker: 'Видео',
       videoHeading: 'Избранный фрагмент живого выступления',
       videoBody: 'Прямой момент со сцены — без лишних слов.',
-      videoCta: 'Смотреть видео'
+      videoCta: 'Смотреть видео',
+      videoCredit: 'Авторские права Mandarin Oriental Hotel Group Limited'
     },
     contact: {
       kicker: 'Контакты',
@@ -81,7 +89,6 @@ const translations = {
     nav: { home: '首頁', about: '關於 Sofia', media: '媒體', contact: '聯絡' },
     hero: {
       eyebrow: '爵士女聲',
-      title: 'Sofia',
       subtitle: '將舊派爵士魅力帶進現代夜色。',
       cta: '聯絡我',
       scroll: '向下'
@@ -102,7 +109,8 @@ const translations = {
       videoKicker: '影片',
       videoHeading: '精選現場演出片段',
       videoBody: '一段直接來自舞台的現場時刻。',
-      videoCta: '觀看影片'
+      videoCta: '觀看影片',
+      videoCredit: '版權屬 Mandarin Oriental Hotel Group Limited'
     },
     contact: {
       kicker: '聯絡',
@@ -118,152 +126,167 @@ const translations = {
   }
 };
 
-const root = document.documentElement;
-const hero = document.querySelector('.hero');
-const menuToggle = document.querySelector('.menu-toggle');
-const siteMenu = document.querySelector('.site-menu');
-const langButtons = document.querySelectorAll('.lang-btn');
-const lightbox = document.getElementById('lightbox');
-const lightboxBody = document.getElementById('lightbox-body');
-const lightboxClose = document.getElementById('lightbox-close');
-const mediaTriggers = document.querySelectorAll('.media-trigger');
-const revealNodes = document.querySelectorAll('.reveal');
-const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function getValue(obj, path) {
+/* --- Helpers --- */
+function getNested(obj, path) {
   return path.split('.').reduce((acc, part) => acc?.[part], obj);
 }
 
+/* --- Language Switcher --- */
 function applyLanguage(lang) {
   const data = translations[lang] || translations.en;
   document.documentElement.lang = lang === 'zh-HK' ? 'zh-Hant-HK' : lang;
+
   document.querySelectorAll('[data-i18n]').forEach((node) => {
-    const value = getValue(data, node.dataset.i18n);
-    if (value) node.textContent = value;
+    const val = getNested(data, node.dataset.i18n);
+    if (val != null) node.textContent = val;
   });
 
-  langButtons.forEach((button) => {
-    const active = button.dataset.lang === lang;
-    button.classList.toggle('is-active', active);
-    button.setAttribute('aria-pressed', String(active));
+  document.querySelectorAll('.lang-btn').forEach((btn) => {
+    const active = btn.dataset.lang === lang;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
 
-  localStorage.setItem('website-sofia-lang', lang);
+  localStorage.setItem('sofia-lang', lang);
 }
 
+/* --- Menu --- */
+function toggleMenu(force) {
+  const isOpen = typeof force === 'boolean' ? force : !document.querySelector('.site-menu')?.classList.contains('is-open');
+  const menu = document.querySelector('.site-menu');
+  const toggle = document.querySelector('.menu-toggle');
+
+  menu?.classList.toggle('is-open', isOpen);
+  toggle?.classList.toggle('is-open', isOpen);
+  toggle?.setAttribute('aria-expanded', String(isOpen));
+  toggle?.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+  menu?.setAttribute('aria-hidden', String(!isOpen));
+  document.body.classList.toggle('menu-open', isOpen);
+}
+
+/* --- Header scroll state --- */
+function updateHeader() {
+  const header = document.querySelector('.site-header');
+  header?.classList.toggle('is-scrolled', window.scrollY > 40);
+}
+
+/* --- Curtain animation --- */
 function updateCurtains() {
+  const hero = document.querySelector('.hero');
   if (!hero) return;
   const rect = hero.getBoundingClientRect();
-  const windowHeight = window.innerHeight || 1;
-  const progress = Math.min(Math.max((windowHeight - rect.top) / (windowHeight + rect.height * 0.2), 0), 1);
-  root.style.setProperty('--curtain-open', progress.toFixed(3));
-  document.querySelector('.site-header')?.classList.toggle('is-scrolled', window.scrollY > 24);
+  const winH = window.innerHeight || 1;
+  const progress = Math.min(Math.max((winH - rect.top) / (winH + rect.height * 0.15), 0), 1);
+  document.documentElement.style.setProperty('--curtain-progress', progress.toFixed(3));
 }
 
-function toggleMenu(force) {
-  const open = typeof force === 'boolean' ? force : !siteMenu.classList.contains('is-open');
-  siteMenu.classList.toggle('is-open', open);
-  menuToggle.classList.toggle('is-open', open);
-  menuToggle.setAttribute('aria-expanded', String(open));
-  menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-  siteMenu.setAttribute('aria-hidden', String(!open));
-  document.body.classList.toggle('menu-open', open);
-}
-
+/* --- Lightbox --- */
 function closeLightbox() {
-  if (!lightbox.open) return;
-  const media = lightboxBody.querySelector('video');
-  if (media) {
-    media.pause();
-    media.currentTime = 0;
-  }
-  lightbox.close();
-  lightboxBody.innerHTML = '';
+  const lb = document.getElementById('lightbox');
+  if (!lb || !lb.open) return;
+  const vid = lb.querySelector('video');
+  if (vid) { vid.pause(); vid.currentTime = 0; }
+  lb.close();
+  document.getElementById('lightbox-body').innerHTML = '';
 }
 
-function openImage(src, alt) {
-  lightboxBody.innerHTML = `<figure><img src="${src}" alt="${alt}"></figure>`;
-  lightbox.showModal();
+function openLightboxImage(src, alt) {
+  const lb = document.getElementById('lightbox');
+  const body = document.getElementById('lightbox-body');
+  body.innerHTML = `<figure><img src="${src}" alt="${alt}"></figure>`;
+  lb.showModal();
 }
 
-function openVideo(src, poster, credit) {
-  lightboxBody.innerHTML = `
+function openLightboxVideo(src, poster, credit) {
+  const lb = document.getElementById('lightbox');
+  const body = document.getElementById('lightbox-body');
+  body.innerHTML = `
     <figure>
       <video controls playsinline preload="metadata" poster="${poster}">
         <source src="${src}" type="video/mp4">
       </video>
-      <figcaption>${credit}</figcaption>
+      ${credit ? `<figcaption>${credit}</figcaption>` : ''}
     </figure>
   `;
-  lightbox.showModal();
+  lb.showModal();
 }
 
-function initRevealObserver() {
-  if (!revealNodes.length) return;
-  if (prefersReducedMotion || !('IntersectionObserver' in window)) {
-    revealNodes.forEach((node) => node.classList.add('is-visible'));
+/* --- Reveal on scroll (IntersectionObserver) --- */
+function initReveal() {
+  const nodes = document.querySelectorAll('.reveal');
+  if (!nodes.length) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    nodes.forEach((n) => n.classList.add('is-visible'));
     return;
   }
-
-  const observer = new IntersectionObserver(
+  const obs = new IntersectionObserver(
     (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
-        observer.unobserve(entry.target);
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('is-visible');
+        obs.unobserve(e.target);
       });
     },
-    { threshold: 0.18, rootMargin: '0px 0px -8% 0px' }
+    { threshold: 0.12, rootMargin: '0px 0px -6% 0px' }
   );
-
-  revealNodes.forEach((node) => observer.observe(node));
+  nodes.forEach((n) => obs.observe(n));
 }
 
-menuToggle?.addEventListener('click', () => toggleMenu());
-siteMenu?.querySelectorAll('a').forEach((link) => {
+/* --- Event listeners --- */
+// Menu toggle
+document.querySelector('.menu-toggle')?.addEventListener('click', () => toggleMenu());
+
+// Close menu on nav link click
+document.querySelectorAll('.site-menu a').forEach((link) => {
   link.addEventListener('click', () => toggleMenu(false));
 });
 
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
+// Escape key closes menu + lightbox
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
     toggleMenu(false);
     closeLightbox();
   }
 });
 
-langButtons.forEach((button) => {
-  button.addEventListener('click', () => applyLanguage(button.dataset.lang));
+// Language buttons
+document.querySelectorAll('.lang-btn').forEach((btn) => {
+  btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
 });
 
-mediaTriggers.forEach((trigger) => {
+// Media triggers (lightbox)
+document.querySelectorAll('.media-trigger').forEach((trigger) => {
   trigger.addEventListener('click', () => {
     const type = trigger.dataset.type;
     if (type === 'image') {
-      openImage(trigger.dataset.src, trigger.dataset.alt || 'Media image');
-      return;
-    }
-
-    if (type === 'video') {
-      openVideo(trigger.dataset.src, trigger.dataset.poster || '', trigger.dataset.credit || '');
+      openLightboxImage(trigger.dataset.src, trigger.dataset.alt || '');
+    } else if (type === 'video') {
+      openLightboxVideo(trigger.dataset.src, trigger.dataset.poster || '', trigger.dataset.credit || '');
     }
   });
 });
 
-lightboxClose?.addEventListener('click', closeLightbox);
-lightbox?.addEventListener('click', (event) => {
-  const box = lightboxBody.getBoundingClientRect();
-  const outside =
-    event.clientX < box.left ||
-    event.clientX > box.right ||
-    event.clientY < box.top ||
-    event.clientY > box.bottom;
+// Lightbox close button
+document.getElementById('lightbox-close')?.addEventListener('click', closeLightbox);
 
+// Click outside lightbox content closes it
+document.getElementById('lightbox')?.addEventListener('click', (e) => {
+  const body = document.getElementById('lightbox-body');
+  const rect = body.getBoundingClientRect();
+  const outside = e.clientX < rect.left || e.clientX > rect.right ||
+                  e.clientY < rect.top  || e.clientY > rect.bottom;
   if (outside) closeLightbox();
 });
 
-window.addEventListener('scroll', updateCurtains, { passive: true });
-window.addEventListener('resize', updateCurtains);
+// Scroll + resize handlers
+window.addEventListener('scroll', () => {
+  updateHeader();
+  updateCurtains();
+}, { passive: true });
+window.addEventListener('resize', updateCurtains, { passive: true });
 
-applyLanguage(localStorage.getItem('website-sofia-lang') || 'en');
-initRevealObserver();
+/* --- Init --- */
+applyLanguage(localStorage.getItem('sofia-lang') || 'en');
+initReveal();
 updateCurtains();
+updateHeader();
